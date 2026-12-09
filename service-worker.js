@@ -1,4 +1,4 @@
-const CACHE_NAME = "siete-document-portal-v5";
+const CACHE_NAME = "siete-document-portal-v6";
 const APP_ROOT = "/SieteMaintenanceV2/";
 const APP_SHELL = [
     APP_ROOT,
@@ -26,7 +26,7 @@ self.addEventListener("activate", event => {
         caches.keys()
             .then(keys => Promise.all(
                 keys
-                    .filter(key => key !== CACHE_NAME)
+                    .filter(key => key.startsWith("siete-document-portal-") && key !== CACHE_NAME)
                     .map(key => caches.delete(key))
             ))
             .then(() => self.clients.claim())
@@ -44,7 +44,9 @@ self.addEventListener("fetch", event => {
 
     if (request.mode === "navigate") {
         event.respondWith(
-            fetch(request)
+            fetch(url.origin === self.location.origin && url.pathname === `${APP_ROOT}pdf-viewer.html`
+                ? new Request(request, { cache: "reload" })
+                : request)
                 .then(response => {
                     if (response.ok && url.origin === self.location.origin) {
                         const copy = response.clone();
