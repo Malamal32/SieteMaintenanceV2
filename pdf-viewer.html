@@ -8,8 +8,8 @@
 <style>
 *{box-sizing:border-box}
 :root{--toolbar-height:58px}
-html,body{margin:0;min-height:100%;width:100%}
-body{padding-top:var(--toolbar-height);background:#dfe5eb;color:#172033;font-family:"Segoe UI",Arial,sans-serif}
+html,body{margin:0;height:100%;width:100%;overflow:hidden}
+body{background:#dfe5eb;color:#172033;font-family:"Segoe UI",Arial,sans-serif}
 .viewer-toolbar{position:fixed;top:0;left:0;right:0;z-index:20;display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:calc(8px + env(safe-area-inset-top)) 10px 8px;background:#0f4f82;box-shadow:0 3px 12px #0003}
 .viewer-toolbar button,.viewer-toolbar a{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:8px 13px;color:#0f4f82;background:#fff;border:0;border-radius:9px;font:inherit;font-size:.86rem;font-weight:750;text-decoration:none;cursor:pointer}
 .viewer-toolbar button:disabled{opacity:.5;cursor:default}
@@ -18,7 +18,11 @@ body{padding-top:var(--toolbar-height);background:#dfe5eb;color:#172033;font-fam
 .zoom-controls button{min-width:42px;padding:6px 10px}
 .zoom-label{min-width:54px;color:#fff;text-align:center;font-size:.84rem;font-weight:650;font-variant-numeric:tabular-nums}
 #originalLink{margin-left:auto}
-.viewer-status{padding:12px;margin:0;text-align:center;color:#4c5968;font-size:.86rem}
+.pdf-viewport{position:fixed;inset:var(--toolbar-height) 0 0;overflow:auto;overscroll-behavior:contain;touch-action:pan-x pan-y pinch-zoom;-webkit-overflow-scrolling:touch;scrollbar-gutter:stable;overflow-anchor:none;}
+.pdf-viewport:focus-visible{outline:2px solid #0f4f82;outline-offset:-2px}
+.pdf-viewport.is-zoomed .pdf-page{cursor:grab;user-select:none;-webkit-user-select:none}
+.pdf-viewport.is-dragging,.pdf-viewport.is-dragging .pdf-page{cursor:grabbing;user-select:none;-webkit-user-select:none}
+.viewer-status{position:sticky;left:0;width:100%;padding:12px;margin:0;text-align:center;color:#4c5968;font-size:.86rem}
 .pdf-pages{display:flex;flex-direction:column;align-items:center;gap:12px;width:max-content;min-width:100%;padding:0 8px calc(18px + env(safe-area-inset-bottom))}
 .pdf-page{position:relative;flex:none;overflow:hidden;background:#fff;box-shadow:0 2px 10px #19263333}
 .pdf-page canvas{display:block;width:100%;height:100%}
@@ -39,11 +43,13 @@ body{padding-top:var(--toolbar-height);background:#dfe5eb;color:#172033;font-fam
 </div>
 <a id="originalLink" target="_blank" rel="noopener noreferrer" hidden>Open Original PDF ↗</a>
 </nav>
+<div class="pdf-viewport" id="pdfViewport" tabindex="0" role="region" aria-label="PDF drawing, scroll or drag to pan">
 <p class="viewer-status" id="viewerStatus" role="status">Loading manual…</p>
 <main class="pdf-pages" id="pdfPages" aria-label="PDF pages"></main>
 <div class="viewer-error" id="viewerError" hidden>
 <h1>Manual unavailable</h1>
 <p id="errorMessage">This PDF could not be displayed. Try Open Original PDF.</p>
+</div>
 </div>
 <script>
 (() => {
@@ -64,14 +70,41 @@ body{padding-top:var(--toolbar-height);background:#dfe5eb;color:#172033;font-fam
 </script>
 <script type="module">
 const root="https://cdn.jsdelivr.net/npm/pdfjs-dist@6.3.289/";
-const container=document.getElementById("pdfPages"),status=document.getElementById("viewerStatus");
+const container=document.getElementById("pdfPages"),status=document.getElementById("viewerStatus"),scroller=document.getElementById("pdfViewport");
 const errorPanel=document.getElementById("viewerError"),errorMessage=document.getElementById("errorMessage");
 const minus=document.getElementById("zoomOut"),plus=document.getElementById("zoomIn"),fit=document.getElementById("fitButton"),label=document.getElementById("zoomLabel");
 const original=document.getElementById("originalLink");
 const levels=[1,1.25,1.5,2,2.5,3,4,5,6];
 let index=0,pdf=null,observer=null,lastWidth=0,resizeTimer=0;
 const records=[],nearby=new Set();
-function fitWidth(){return Math.max(100,document.documentElement.clientWidth-16);}
+function fitWidth(){return Math.max(100,scroller.clientWidth-16);}
+// Native two-axis scrolling for touch and trackpads; click-and-drag for mouse or pen.
+let drag=null;
+scroller.addEventListener("pointerdown",event=>{
+ if(index===0||event.pointerType==="touch"||event.button!==0||!event.target.closest(".pdf-page"))return;
+ drag={id:event.pointerId,x:event.clientX,y:event.clientY,left:scroller.scrollLeft,top:scroller.scrollTop};
+ scroller.setPointerCapture(event.pointerId);
+ scroller.classList.add("is-dragging");
+ event.preventDefault();
+});
+scroller.addEventListener("pointermove",event=>{
+ if(!drag||event.pointerId!==drag.id)return;
+ scroller.scrollLeft=drag.left+drag.x-event.clientX;
+ scroller.scrollTop=drag.top+drag.y-event.clientY;
+ event.preventDefault();
+});
+function endDrag(event){
+ if(!drag||event.pointerId!==drag.id)return;
+ const id=drag.id;drag=null;scroller.classList.remove("is-dragging");
+ if(scroller.hasPointerCapture(id))scroller.releasePointerCapture(id);
+}
+for(const type of ["pointerup","pointercancel","lostpointercapture"])scroller.addEventListener(type,endDrag);
+scroller.addEventListener("dragstart",event=>{if(event.target.closest(".pdf-page"))event.preventDefault();});
+scroller.addEventListener("wheel",event=>{
+ if(index===0||!event.shiftKey||event.deltaX||event.ctrlKey||!event.deltaY)return;
+ const factor=event.deltaMode===1?16:event.deltaMode===2?scroller.clientWidth:1;
+ scroller.scrollLeft+=event.deltaY*factor;event.preventDefault();
+},{passive:false});
 function placeholder(record,message){
  const p=document.createElement("p");p.className="page-loading";p.textContent=message||"Loading page "+record.number+"…";record.wrapper.replaceChildren(p);
 }
@@ -119,24 +152,27 @@ async function render(record){
 function controls(){
  minus.disabled=!pdf||index===0;plus.disabled=!pdf||index===levels.length-1;fit.disabled=!pdf||index===0;
  label.textContent=index===0?"Fit":Math.round(levels[index]*100)+"%";
+ scroller.classList.toggle("is-zoomed",index>0);
 }
 function relayout(next){
  if(!pdf)return;
- const top=document.getElementById("toolbar").getBoundingClientRect().bottom;
- const anchor=records.find(r=>{const b=r.wrapper.getBoundingClientRect();return b.bottom>top&&b.top<innerHeight;});
+ const area=scroller.getBoundingClientRect();
+ const top=area.top,center=area.left+scroller.clientWidth/2,bottom=area.top+scroller.clientHeight;
+ const anchor=records.find(r=>{const b=r.wrapper.getBoundingClientRect();return b.bottom>top&&b.top<bottom;});
  const before=anchor?.wrapper.getBoundingClientRect();
  const yFraction=before?Math.max(0,Math.min(1,(top-before.top)/before.height)):0;
- const xFraction=before?Math.max(0,Math.min(1,(innerWidth/2-before.left)/before.width)):0;
+ const xFraction=before?Math.max(0,Math.min(1,(center-before.left)/before.width)):0;
  index=next;lastWidth=fitWidth();controls();
  for(const record of records){clear(record);size(record);}
  if(anchor&&before){
   const after=anchor.wrapper.getBoundingClientRect();
-  scrollBy({top:after.top+yFraction*after.height-(before.top+yFraction*before.height),left:after.left+xFraction*after.width-(before.left+xFraction*before.width),behavior:"instant"});
+  scroller.scrollTop+=after.top+yFraction*after.height-(before.top+yFraction*before.height);
+  scroller.scrollLeft+=after.left+xFraction*after.width-(before.left+xFraction*before.width);
  }
  // Render only pages near the screen, preserving responsiveness on long manuals.
  for(const record of records){
   const b=record.wrapper.getBoundingClientRect();
-  if(b.bottom>=-900&&b.top<=innerHeight+900&&b.right>=0&&b.left<=innerWidth){nearby.add(record);render(record);}
+  if(b.bottom>=area.top-900&&b.top<=bottom+900&&b.right>=area.left&&b.left<=area.right){nearby.add(record);render(record);}
   else nearby.delete(record);
  }
 }
@@ -150,7 +186,7 @@ async function load(){
   const pdfjs=await import(root+"build/pdf.min.mjs");
   pdfjs.GlobalWorkerOptions.workerSrc=root+"build/pdf.worker.min.mjs";
   pdf=await pdfjs.getDocument({url:original.href,cMapUrl:root+"cmaps/",cMapPacked:true,standardFontDataUrl:root+"standard_fonts/",wasmUrl:root+"wasm/"}).promise;
-  status.textContent=pdf.numPages+" page"+(pdf.numPages===1?"":"s")+" · Use + to enlarge part numbers. Scroll sideways when zoomed.";
+  status.textContent=pdf.numPages+" page"+(pdf.numPages===1?"":"s")+" · Use + to enlarge. Drag with your mouse or swipe in any direction to pan.";
   lastWidth=fitWidth();
   // Use actual page dimensions (including landscape engineering drawings).
   for(let n=1;n<=pdf.numPages;n++){
@@ -165,7 +201,7 @@ async function load(){
     if(entry.isIntersecting){nearby.add(record);render(record);}
     else{nearby.delete(record);if(record.state!=="idle")clear(record);}
    }
-  },{rootMargin:"900px 0px"});
+  },{root:scroller,rootMargin:"900px 0px"});
   records.forEach((record,i)=>{record.wrapper.dataset.index=String(i);observer.observe(record.wrapper);});
   controls();
  }catch(error){
