@@ -1,320 +1,179 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <meta name="theme-color" content="#0f4f82">
-    <title>Manual · Siete Document Portal</title>
-    <style>
-        * {
-            box-sizing: border-box;
-        }
-
-        :root {
-            --toolbar-height: calc(58px + env(safe-area-inset-top));
-        }
-
-        html,
-        body {
-            width: 100%;
-            min-height: 100%;
-            margin: 0;
-            overflow-x: hidden;
-        }
-
-        body {
-            padding-top: var(--toolbar-height);
-            color: #172033;
-            background: #dfe5eb;
-            font-family: "Segoe UI", Arial, sans-serif;
-        }
-
-        .viewer-toolbar {
-            position: fixed;
-            top: 0;
-            right: 0;
-            left: 0;
-            z-index: 20;
-            display: flex;
-            align-items: center;
-            min-height: var(--toolbar-height);
-            padding:
-                calc(8px + env(safe-area-inset-top))
-                10px
-                8px;
-            background: #0f4f82;
-            box-shadow: 0 3px 12px rgba(0, 0, 0, 0.24);
-        }
-
-        .viewer-toolbar button {
-            min-height: 42px;
-            padding: 9px 16px;
-            color: #0f4f82;
-            background: #ffffff;
-            border: 0;
-            border-radius: 9px;
-            font: inherit;
-            font-size: 0.88rem;
-            font-weight: 750;
-            cursor: pointer;
-        }
-
-        .viewer-toolbar button:focus-visible {
-            outline: 3px solid #ffb31a;
-            outline-offset: 2px;
-        }
-
-        .viewer-status {
-            width: 100%;
-            max-width: 960px;
-            margin: 0 auto;
-            padding: 18px 12px;
-            color: #4c5968;
-            font-size: 0.86rem;
-            text-align: center;
-        }
-
-        .pdf-pages {
-            display: grid;
-            gap: 12px;
-            width: 100%;
-            max-width: 960px;
-            margin: 0 auto;
-            padding: 0 8px calc(18px + env(safe-area-inset-bottom));
-            overflow-x: hidden;
-        }
-
-        .pdf-page {
-            position: relative;
-            width: 100%;
-            min-height: 180px;
-            overflow: hidden;
-            background: #ffffff;
-            box-shadow: 0 2px 10px rgba(25, 38, 51, 0.2);
-        }
-
-        .pdf-page canvas {
-            display: block;
-            width: 100%;
-            height: auto;
-            margin: 0 auto;
-        }
-
-        .page-loading {
-            position: absolute;
-            inset: 0;
-            display: grid;
-            place-items: center;
-            color: #667382;
-            font-size: 0.78rem;
-        }
-
-        .viewer-error {
-            display: none;
-            max-width: 440px;
-            margin: 36px auto;
-            padding: 28px 20px;
-            color: #5b253f;
-            background: #ffffff;
-            border-radius: 14px;
-            text-align: center;
-        }
-
-        @media (max-width: 430px) {
-            .viewer-toolbar {
-                padding-right: 8px;
-                padding-left: 8px;
-            }
-
-            .viewer-toolbar button {
-                min-height: 40px;
-                padding: 8px 13px;
-                font-size: 0.82rem;
-            }
-
-            .pdf-pages {
-                gap: 8px;
-                padding-right: 0;
-                padding-left: 0;
-            }
-
-            .pdf-page {
-                box-shadow: 0 1px 5px rgba(25, 38, 51, 0.18);
-            }
-        }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0f4f82">
+<title>Manual · Siete Document Portal</title>
+<style>
+*{box-sizing:border-box}
+:root{--toolbar-height:58px}
+html,body{margin:0;min-height:100%;width:100%}
+body{padding-top:var(--toolbar-height);background:#dfe5eb;color:#172033;font-family:"Segoe UI",Arial,sans-serif}
+.viewer-toolbar{position:fixed;top:0;left:0;right:0;z-index:20;display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:calc(8px + env(safe-area-inset-top)) 10px 8px;background:#0f4f82;box-shadow:0 3px 12px #0003}
+.viewer-toolbar button,.viewer-toolbar a{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:8px 13px;color:#0f4f82;background:#fff;border:0;border-radius:9px;font:inherit;font-size:.86rem;font-weight:750;text-decoration:none;cursor:pointer}
+.viewer-toolbar button:disabled{opacity:.5;cursor:default}
+.viewer-toolbar button:focus-visible,.viewer-toolbar a:focus-visible{outline:3px solid #ffb31a;outline-offset:2px}
+.zoom-controls{display:flex;align-items:center;gap:5px}
+.zoom-controls button{min-width:42px;padding:6px 10px}
+.zoom-label{min-width:54px;color:#fff;text-align:center;font-size:.84rem;font-weight:650;font-variant-numeric:tabular-nums}
+#originalLink{margin-left:auto}
+.viewer-status{padding:12px;margin:0;text-align:center;color:#4c5968;font-size:.86rem}
+.pdf-pages{display:flex;flex-direction:column;align-items:center;gap:12px;width:max-content;min-width:100%;padding:0 8px calc(18px + env(safe-area-inset-bottom))}
+.pdf-page{position:relative;flex:none;overflow:hidden;background:#fff;box-shadow:0 2px 10px #19263333}
+.pdf-page canvas{display:block;width:100%;height:100%}
+.page-loading{position:absolute;inset:0;display:grid;place-items:center;color:#667382;font-size:.8rem;margin:0;text-align:center}
+.viewer-error{max-width:440px;margin:36px auto;padding:28px 20px;color:#5b253f;background:#fff;border-radius:14px;text-align:center}
+[hidden]{display:none!important}
+@media(max-width:480px){.viewer-toolbar{padding-left:6px;padding-right:6px;gap:5px}.viewer-toolbar button,.viewer-toolbar a{font-size:.78rem;padding:7px 10px;min-height:40px}#originalLink{margin-left:0}.zoom-controls button{min-width:38px}.pdf-pages{gap:8px}}
+</style>
 </head>
 <body>
-    <nav class="viewer-toolbar" aria-label="Document navigation">
-        <button id="backButton" type="button">← Back to Manual</button>
-    </nav>
-
-    <p class="viewer-status" id="viewerStatus">Loading manual…</p>
-    <main class="pdf-pages" id="pdfPages" aria-label="PDF pages"></main>
-
-    <div class="viewer-error" id="viewerError">
-        <h1>Manual unavailable</h1>
-        <p id="errorMessage">This PDF could not be displayed.</p>
-    </div>
-
-    <script type="module">
-        import * as pdfjsLib from "https://cdn.jsdelivr.net/npm/pdfjs-dist@6.3.289/build/pdf.min.mjs";
-
-        const PDFJS_ROOT =
-            "https://cdn.jsdelivr.net/npm/pdfjs-dist@6.3.289/";
-
-        pdfjsLib.GlobalWorkerOptions.workerSrc =
-            `${PDFJS_ROOT}build/pdf.worker.min.mjs`;
-
-        const params = new URLSearchParams(window.location.search);
-        const backButton = document.getElementById("backButton");
-        const status = document.getElementById("viewerStatus");
-        const pagesContainer = document.getElementById("pdfPages");
-        const errorPanel = document.getElementById("viewerError");
-        const errorMessage = document.getElementById("errorMessage");
-        const appRoot = "/SieteMaintenanceV2/";
-        const renderedPages = new Set();
-        let pdfDocument = null;
-
-        function safeAppUrl(value, fallback) {
-            try {
-                const url = new URL(value, window.location.origin);
-
-                if (
-                    url.origin === window.location.origin &&
-                    url.pathname.startsWith(appRoot)
-                ) {
-                    return url;
-                }
-            } catch (_error) {
-                // Use the safe fallback.
-            }
-
-            return new URL(fallback, window.location.origin);
-        }
-
-        const returnUrl = safeAppUrl(params.get("return"), appRoot);
-        const fileUrl = safeAppUrl(params.get("file"), appRoot);
-
-        backButton.addEventListener("click", () => {
-            window.location.href = returnUrl.href;
-        });
-
-        function showError(message) {
-            status.hidden = true;
-            pagesContainer.hidden = true;
-            errorMessage.textContent = message;
-            errorPanel.style.display = "block";
-        }
-
-        async function renderPage(pageNumber, wrapper) {
-            if (renderedPages.has(pageNumber)) {
-                return;
-            }
-
-            renderedPages.add(pageNumber);
-
-            try {
-                const page = await pdfDocument.getPage(pageNumber);
-                const baseViewport = page.getViewport({ scale: 1 });
-                const availableWidth = Math.min(
-                    pagesContainer.clientWidth || window.innerWidth,
-                    960
-                );
-                const cssScale = availableWidth / baseViewport.width;
-                const outputScale = Math.min(
-                    window.devicePixelRatio || 1,
-                    2
-                );
-                const renderViewport = page.getViewport({
-                    scale: cssScale * outputScale
-                });
-
-                const canvas = document.createElement("canvas");
-                const context = canvas.getContext("2d", {
-                    alpha: false
-                });
-
-                canvas.width = Math.floor(renderViewport.width);
-                canvas.height = Math.floor(renderViewport.height);
-                canvas.style.width =
-                    `${Math.floor(renderViewport.width / outputScale)}px`;
-                canvas.style.height =
-                    `${Math.floor(renderViewport.height / outputScale)}px`;
-
-                await page.render({
-                    canvasContext: context,
-                    viewport: renderViewport
-                }).promise;
-
-                wrapper.replaceChildren(canvas);
-                wrapper.style.aspectRatio = "auto";
-                page.cleanup();
-            } catch (error) {
-                renderedPages.delete(pageNumber);
-                wrapper.innerHTML =
-                    `<p class="page-loading">Page ${pageNumber} could not be rendered.</p>`;
-                console.error("PDF page render failed:", error);
-            }
-        }
-
-        async function loadManual() {
-            if (!fileUrl.pathname.toLowerCase().endsWith(".pdf")) {
-                showError("This link does not point to a PDF manual.");
-                return;
-            }
-
-            try {
-                const loadingTask = pdfjsLib.getDocument({
-                    url: fileUrl.href,
-                    cMapUrl: `${PDFJS_ROOT}cmaps/`,
-                    cMapPacked: true,
-                    standardFontDataUrl: `${PDFJS_ROOT}standard_fonts/`,
-                    wasmUrl: `${PDFJS_ROOT}wasm/`
-                });
-
-                pdfDocument = await loadingTask.promise;
-                status.textContent =
-                    `${pdfDocument.numPages} page${pdfDocument.numPages === 1 ? "" : "s"}`;
-
-                const observer = new IntersectionObserver(entries => {
-                    for (const entry of entries) {
-                        if (!entry.isIntersecting) {
-                            continue;
-                        }
-
-                        const wrapper = entry.target;
-                        const pageNumber = Number(wrapper.dataset.pageNumber);
-                        observer.unobserve(wrapper);
-                        renderPage(pageNumber, wrapper);
-                    }
-                }, {
-                    rootMargin: "1200px 0px"
-                });
-
-                for (
-                    let pageNumber = 1;
-                    pageNumber <= pdfDocument.numPages;
-                    pageNumber += 1
-                ) {
-                    const wrapper = document.createElement("section");
-                    wrapper.className = "pdf-page";
-                    wrapper.dataset.pageNumber = String(pageNumber);
-                    wrapper.style.aspectRatio = "8.5 / 11";
-                    wrapper.innerHTML =
-                        `<p class="page-loading">Loading page ${pageNumber}…</p>`;
-                    pagesContainer.appendChild(wrapper);
-                    observer.observe(wrapper);
-                }
-            } catch (error) {
-                console.error("PDF load failed:", error);
-                showError(
-                    "This manual could not be loaded. Please check your connection and try again."
-                );
-            }
-        }
-
-        loadManual();
-    </script>
+<nav class="viewer-toolbar" id="toolbar" aria-label="Document navigation">
+<button id="backButton" type="button">← Back to Manual</button>
+<div class="zoom-controls" role="group" aria-label="PDF zoom">
+<button id="zoomOut" type="button" aria-label="Zoom out" disabled>−</button>
+<span id="zoomLabel" class="zoom-label" aria-live="polite">Fit</span>
+<button id="zoomIn" type="button" aria-label="Zoom in" disabled>+</button>
+<button id="fitButton" type="button" disabled>Fit</button>
+</div>
+<a id="originalLink" target="_blank" rel="noopener noreferrer" hidden>Open Original PDF ↗</a>
+</nav>
+<p class="viewer-status" id="viewerStatus" role="status">Loading manual…</p>
+<main class="pdf-pages" id="pdfPages" aria-label="PDF pages"></main>
+<div class="viewer-error" id="viewerError" hidden>
+<h1>Manual unavailable</h1>
+<p id="errorMessage">This PDF could not be displayed. Try Open Original PDF.</p>
+</div>
+<script>
+(() => {
+ const params=new URLSearchParams(location.search), root="/SieteMaintenanceV2/";
+ function safeAppUrl(value,fallback){
+  try{const url=new URL(value||fallback,location.origin);if(url.origin===location.origin&&url.pathname.startsWith(root))return url;}catch(e){}
+  return new URL(fallback,location.origin);
+ }
+ const file=safeAppUrl(params.get("file"),root), back=safeAppUrl(params.get("return"),root);
+ const original=document.getElementById("originalLink");
+ document.getElementById("backButton").addEventListener("click",()=>{location.href=back.href;});
+ if(file.pathname.toLowerCase().endsWith(".pdf")){original.href=file.href;original.hidden=false;}
+ const toolbar=document.getElementById("toolbar");
+ const measure=()=>document.documentElement.style.setProperty("--toolbar-height",toolbar.getBoundingClientRect().height+"px");
+ if("ResizeObserver" in window)new ResizeObserver(measure).observe(toolbar);
+ window.addEventListener("resize",measure);measure();
+})();
+</script>
+<script type="module">
+const root="https://cdn.jsdelivr.net/npm/pdfjs-dist@6.3.289/";
+const container=document.getElementById("pdfPages"),status=document.getElementById("viewerStatus");
+const errorPanel=document.getElementById("viewerError"),errorMessage=document.getElementById("errorMessage");
+const minus=document.getElementById("zoomOut"),plus=document.getElementById("zoomIn"),fit=document.getElementById("fitButton"),label=document.getElementById("zoomLabel");
+const original=document.getElementById("originalLink");
+const levels=[1,1.25,1.5,2,2.5,3,4,5,6];
+let index=0,pdf=null,observer=null,lastWidth=0,resizeTimer=0;
+const records=[],nearby=new Set();
+function fitWidth(){return Math.max(100,document.documentElement.clientWidth-16);}
+function placeholder(record,message){
+ const p=document.createElement("p");p.className="page-loading";p.textContent=message||"Loading page "+record.number+"…";record.wrapper.replaceChildren(p);
+}
+function size(record){
+ const w=Math.round(fitWidth()*levels[index]);
+ record.wrapper.style.width=w+"px";
+ record.wrapper.style.height=Math.max(1,Math.round(w*record.ratio))+"px";
+}
+function clear(record){
+ record.version++;
+ if(record.task){record.task.cancel();record.task=null;}
+ record.state="idle";
+ const old=record.wrapper.querySelector("canvas");
+ if(old){old.width=0;old.height=0;}
+ placeholder(record);
+}
+async function render(record){
+ if(record.state!=="idle")return;
+ record.state="loading";const version=++record.version;
+ try{
+  const page=await pdf.getPage(record.number);
+  if(version!==record.version)return;
+  const base=page.getViewport({scale:1});
+  const cssScale=record.wrapper.clientWidth/base.width;
+  const desired=Math.max(1.5,Math.min(window.devicePixelRatio||1,2.5));
+  const cssHeight=base.height*cssScale;
+  // Bound backing-store memory on phones while rendering again from the PDF at each zoom.
+  const output=Math.min(desired,Math.sqrt(12000000/(record.wrapper.clientWidth*cssHeight)),8192/Math.max(record.wrapper.clientWidth,cssHeight));
+  const viewport=page.getViewport({scale:cssScale*output});
+  const canvas=document.createElement("canvas");
+  canvas.width=Math.max(1,Math.floor(viewport.width));canvas.height=Math.max(1,Math.floor(viewport.height));
+  const context=canvas.getContext("2d",{alpha:false});
+  if(!context)throw new Error("Canvas unavailable");
+  record.task=page.render({canvasContext:context,viewport});
+  await record.task.promise;
+  if(version!==record.version){canvas.width=0;canvas.height=0;return;}
+  record.task=null;record.state="ready";record.wrapper.replaceChildren(canvas);
+ }catch(error){
+  if(version!==record.version)return;
+  record.task=null;record.state="idle";
+  placeholder(record,"Page "+record.number+" could not be rendered. Use Open Original PDF.");
+  console.error("PDF page render failed:",error);
+ }
+}
+function controls(){
+ minus.disabled=!pdf||index===0;plus.disabled=!pdf||index===levels.length-1;fit.disabled=!pdf||index===0;
+ label.textContent=index===0?"Fit":Math.round(levels[index]*100)+"%";
+}
+function relayout(next){
+ if(!pdf)return;
+ const top=document.getElementById("toolbar").getBoundingClientRect().bottom;
+ const anchor=records.find(r=>{const b=r.wrapper.getBoundingClientRect();return b.bottom>top&&b.top<innerHeight;});
+ const before=anchor?.wrapper.getBoundingClientRect();
+ const yFraction=before?Math.max(0,Math.min(1,(top-before.top)/before.height)):0;
+ const xFraction=before?Math.max(0,Math.min(1,(innerWidth/2-before.left)/before.width)):0;
+ index=next;lastWidth=fitWidth();controls();
+ for(const record of records){clear(record);size(record);}
+ if(anchor&&before){
+  const after=anchor.wrapper.getBoundingClientRect();
+  scrollBy({top:after.top+yFraction*after.height-(before.top+yFraction*before.height),left:after.left+xFraction*after.width-(before.left+xFraction*before.width),behavior:"instant"});
+ }
+ // Render only pages near the screen, preserving responsiveness on long manuals.
+ for(const record of records){
+  const b=record.wrapper.getBoundingClientRect();
+  if(b.bottom>=-900&&b.top<=innerHeight+900&&b.right>=0&&b.left<=innerWidth){nearby.add(record);render(record);}
+  else nearby.delete(record);
+ }
+}
+minus.addEventListener("click",()=>relayout(Math.max(0,index-1)));
+plus.addEventListener("click",()=>relayout(Math.min(levels.length-1,index+1)));
+fit.addEventListener("click",()=>relayout(0));
+window.addEventListener("resize",()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>{if(pdf&&fitWidth()!==lastWidth)relayout(index);},180);});
+async function load(){
+ try{
+  if(original.hidden)throw new Error("Invalid PDF link");
+  const pdfjs=await import(root+"build/pdf.min.mjs");
+  pdfjs.GlobalWorkerOptions.workerSrc=root+"build/pdf.worker.min.mjs";
+  pdf=await pdfjs.getDocument({url:original.href,cMapUrl:root+"cmaps/",cMapPacked:true,standardFontDataUrl:root+"standard_fonts/",wasmUrl:root+"wasm/"}).promise;
+  status.textContent=pdf.numPages+" page"+(pdf.numPages===1?"":"s")+" · Use + to enlarge part numbers. Scroll sideways when zoomed.";
+  lastWidth=fitWidth();
+  // Use actual page dimensions (including landscape engineering drawings).
+  for(let n=1;n<=pdf.numPages;n++){
+   const page=await pdf.getPage(n),base=page.getViewport({scale:1});
+   const wrapper=document.createElement("section");wrapper.className="pdf-page";wrapper.setAttribute("aria-label","PDF page "+n);
+   const record={number:n,wrapper,ratio:base.height/base.width,state:"idle",version:0,task:null};
+   records.push(record);size(record);placeholder(record);container.appendChild(wrapper);
+  }
+  observer=new IntersectionObserver(entries=>{
+   for(const entry of entries){
+    const record=records[Number(entry.target.dataset.index)];
+    if(entry.isIntersecting){nearby.add(record);render(record);}
+    else{nearby.delete(record);if(record.state!=="idle")clear(record);}
+   }
+  },{rootMargin:"900px 0px"});
+  records.forEach((record,i)=>{record.wrapper.dataset.index=String(i);observer.observe(record.wrapper);});
+  controls();
+ }catch(error){
+  console.error("PDF load failed:",error);status.hidden=true;container.hidden=true;errorPanel.hidden=false;
+  errorMessage.textContent="This manual could not be displayed in the viewer. Try Open Original PDF or check your connection.";
+ }
+}
+load();
+</script>
 </body>
 </html>
