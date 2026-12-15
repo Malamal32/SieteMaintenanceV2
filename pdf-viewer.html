@@ -42,6 +42,21 @@ body{background:#dfe5eb;color:#172033;font-family:"Segoe UI",Arial,sans-serif}
 .pdf-section-count{display:block}
 @media(max-width:600px){.pdf-navigation{grid-template-columns:minmax(0,1fr) minmax(0,.7fr) minmax(0,1fr);gap:4px}.viewer-toolbar .pdf-navigation button{font-size:.75rem;padding:7px 6px;gap:4px}.pdf-position{font-size:.72rem}}
 
+
+.pdf-search{order:6;flex:1 0 100%;display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
+.pdf-search input,.pdf-search select{min-height:42px;border:0;border-radius:9px;background:#fff;color:#0f4f82;font:inherit;font-size:.86rem;padding:8px 10px;min-width:0}
+.pdf-search input{flex:1 1 160px;font-size:16px}
+.pdf-search select{max-width:100%}
+.pdf-search input:focus-visible,.pdf-search select:focus-visible{outline:3px solid #ffb31a;outline-offset:2px}
+.pdf-search .search-arrows{display:flex;background:#fff;border-radius:9px;gap:0;align-items:stretch}
+.viewer-toolbar .search-arrows button{background:transparent;border-radius:0;min-width:42px;padding:7px}
+.search-arrows button:first-child{border-radius:9px 0 0 9px}
+.search-arrows button:last-child{border-radius:0 9px 9px 0}
+.pdf-search-status{color:#fff;font-size:.79rem;line-height:1.3;min-width:0;flex:1 1 100%;overflow-wrap:anywhere}
+.pdf-page.search-match{outline:3px solid #d6a217;outline-offset:-3px}
+.pdf-page.search-current{outline:5px solid #e58a00;outline-offset:-5px}
+@media(max-width:600px){.pdf-search{gap:4px}.pdf-search input{flex-basis:130px}.pdf-search select{flex:1 1 auto;font-size:.78rem;min-height:40px}.pdf-search-status{font-size:.72rem}.viewer-toolbar .search-arrows button{min-width:36px}}
+
 </style>
 </head>
 <body>
@@ -60,6 +75,17 @@ body{background:#dfe5eb;color:#172033;font-family:"Segoe UI",Arial,sans-serif}
 <div class="pdf-position" aria-live="polite"><span class="pdf-section-name" id="pdfSectionName"></span><span class="pdf-section-count" id="pdfSectionCount"></span></div>
 <button id="nextPdf" type="button" aria-label="No next PDF" disabled hidden><span class="pdf-nav-title">No next PDF</span><span class="pdf-nav-arrow" aria-hidden="true">→</span></button>
 </div>
+<form class="pdf-search" id="pdfSearch" role="search" aria-label="Search manual text">
+<input id="searchQuery" type="search" placeholder="Search words or phrases…" aria-label="Search manual text" autocomplete="off" enterkeyhint="search" disabled>
+<select id="searchScope" aria-label="Search scope" disabled><option value="file">This PDF</option><option value="manual" disabled>All related PDFs</option></select>
+<button id="searchSubmit" type="submit" disabled>Search</button>
+<div class="search-arrows" role="group" aria-label="Search results" hidden id="searchArrows">
+<button id="previousMatch" type="button" aria-label="Previous matching page" disabled>↑</button>
+<button id="nextMatch" type="button" aria-label="Next matching page" disabled>↓</button>
+</div>
+<button id="clearSearch" type="button" hidden>Clear</button>
+<span class="pdf-search-status" id="searchStatus" role="status" aria-live="polite" hidden></span>
+</form>
 </nav>
 <div class="pdf-viewport" id="pdfViewport" tabindex="0" role="region" aria-label="PDF drawing, scroll or drag to pan">
 <p class="viewer-status" id="viewerStatus" role="status">Loading manual…</p>
@@ -140,7 +166,9 @@ body{background:#dfe5eb;color:#172033;font-family:"Segoe UI",Arial,sans-serif}
     try{const check=await fetch(item.target.href,{method:"HEAD",credentials:"same-origin",cache:"no-cache"});return check.ok&&!/text\/html/i.test(check.headers.get("content-type")||"")?item:null;}catch{return null;}
    }))).filter(Boolean);
    const index=items.findIndex(item=>canonical(item.target)===canonical(file));
-   if(index<0||items.length<2)return;
+   if(index<0)return;
+   const searchDocuments=items.map(item=>({url:item.target.href,link:item.link.href,title:item.title}));
+   if(items.length<2)return searchDocuments;
    const nav=document.getElementById("pdfNavigation"),prev=document.getElementById("previousPdf"),next=document.getElementById("nextPdf");
    const title=document.getElementById("pdfSectionName");
    title.textContent=items[index].title;title.title=items[index].title;
@@ -156,12 +184,13 @@ body{background:#dfe5eb;color:#172033;font-family:"Segoe UI",Arial,sans-serif}
    }
    bind(prev,items[index-1],"Previous PDF");bind(next,items[index+1],"Next PDF");
    nav.hidden=false;measure();
+   return searchDocuments;
   }catch(error){
    // A missing or unreachable index should never prevent the current PDF from loading.
    console.warn("PDF navigation unavailable:",error);
   }
  }
- setupPdfNavigation();
+ window.sietePdfDocuments=setupPdfNavigation();
 
 })();
 </script>
@@ -172,7 +201,7 @@ const errorPanel=document.getElementById("viewerError"),errorMessage=document.ge
 const minus=document.getElementById("zoomOut"),plus=document.getElementById("zoomIn"),fit=document.getElementById("fitButton"),label=document.getElementById("zoomLabel");
 const original=document.getElementById("originalLink");
 const levels=[1,1.25,1.5,2,2.5,3,4,5,6];
-let zoom=1,pdf=null,observer=null,lastWidth=0,resizeTimer=0,pinch=null;
+let zoom=1,pdf=null,pdfEngine=null,observer=null,lastWidth=0,resizeTimer=0,pinch=null;
 const records=[],nearby=new Set();
 function fitWidth(){return Math.max(100,scroller.clientWidth-16);}
 // Native two-axis scrolling for touch and trackpads; click-and-drag for mouse or pen.
@@ -368,13 +397,192 @@ scroller.addEventListener("wheel",event=>{
  const delta=event.deltaY*(event.deltaMode===1?16:event.deltaMode===2?scroller.clientHeight:1);
  relayout(zoom*Math.exp(-delta*0.008),event.clientX,event.clientY);
 },{passive:false});
+
+const searchForm=document.getElementById("pdfSearch"),searchQuery=document.getElementById("searchQuery"),searchScope=document.getElementById("searchScope");
+const searchSubmit=document.getElementById("searchSubmit"),searchStatus=document.getElementById("searchStatus"),searchArrows=document.getElementById("searchArrows");
+const previousMatch=document.getElementById("previousMatch"),nextMatch=document.getElementById("nextMatch"),clearSearch=document.getElementById("clearSearch");
+const searchParams=new URLSearchParams(location.search);
+const textCache=new Map();
+let searchGeneration=0,searchBusy=false,searchResults=[],activeMatch=-1,searchDocuments=[],activeLoadingTask=null,completedQuery="",completedScope="";
+const ownUrl=()=>new URL(original.href).href;
+function normalized(value){
+ return String(value).normalize("NFKC").replace(/\u00ad/g,"").replace(/[\u2010\u2011]/g,"-").replace(/\s+/g," ").trim().toLowerCase();
+}
+function searchableText(items){
+ let spaced="",joined="";
+ for(const item of items){
+  if(typeof item.str!=="string")continue;
+  spaced+=item.str+" ";joined+=item.str+(item.hasEOL?"\n":"");
+ }
+ const variants=[normalized(spaced),normalized(joined),normalized(joined.replace(/-\s*\n\s*/g,""))];
+ return [...new Set(variants)].join("\n");
+}
+function showSearchStatus(message){
+ searchStatus.textContent=message;searchStatus.hidden=!message;
+}
+function searchControls(){
+ searchArrows.hidden=!searchResults.length;
+ previousMatch.disabled=searchBusy||activeMatch<=0;
+ nextMatch.disabled=searchBusy||activeMatch<0||activeMatch>=searchResults.length-1;
+ clearSearch.hidden=!searchQuery.value&&!searchBusy&&!searchResults.length;
+}
+function markMatches(){
+ const current=searchResults[activeMatch];
+ const pages=new Set(searchResults.filter(result=>result.url===ownUrl()).map(result=>result.page));
+ for(const record of records){
+  record.wrapper.classList.toggle("search-match",pages.has(record.number));
+  record.wrapper.classList.toggle("search-current",current?.url===ownUrl()&&current.page===record.number);
+ }
+}
+function jumpToPage(number){
+ const record=records[number-1];if(!record)return;
+ // Use the PDF scroller, not the browser viewport; preserve the current zoom.
+ const area=scroller.getBoundingClientRect(),box=record.wrapper.getBoundingClientRect();
+ scroller.scrollTop+=box.top-area.top;
+ scroller.scrollLeft=0;
+ renderVisible();
+}
+function urlForResult(result){
+ const destination=new URL(result.link,location.href);
+ destination.searchParams.set("search",completedQuery);
+ destination.searchParams.set("scope",completedScope);
+ destination.searchParams.set("page",String(result.page));
+ return destination.href;
+}
+function displayMatch(index,allowNavigation=true){
+ if(index<0||index>=searchResults.length)return;
+ activeMatch=index;const match=searchResults[index];
+ if(match.url!==ownUrl()&&allowNavigation){
+  // Preserve the result list for fast navigation between chapter files in this tab.
+  try{sessionStorage.setItem("siete-pdf-search-v1",JSON.stringify({query:completedQuery,scope:completedScope,documents:searchDocuments.map(doc=>doc.url),results:searchResults}));}catch{}
+  location.href=urlForResult(match);return;
+ }
+ showSearchStatus((index+1)+" of "+searchResults.length+" matching pages · "+(completedScope==="manual"?match.title+" · ":"")+"Page "+match.page+(searchWarning?" · "+searchWarning:""));
+ markMatches();searchControls();
+ if(match.url===ownUrl())jumpToPage(match.page);
+}
+let searchWarning="";
+function cancelSearch(){
+ searchGeneration++;
+ searchBusy=false;
+ if(activeLoadingTask){const task=activeLoadingTask;activeLoadingTask=null;task.destroy().catch(()=>{});}
+}
+function resetSearch(clearValue=false){
+ cancelSearch();searchResults=[];activeMatch=-1;completedQuery="";completedScope="";searchWarning="";
+ if(clearValue)searchQuery.value="";
+ markMatches();showSearchStatus("");searchControls();
+ const url=new URL(location.href);
+ if(url.searchParams.has("search")||url.searchParams.has("scope")||url.searchParams.has("page")){
+  for(const key of ["search","scope","page"])url.searchParams.delete(key);
+  history.replaceState(null,"",url.href);
+ }
+}
+async function pageText(documentPdf,pageNumber,url){
+ let pageCache=textCache.get(url);
+ if(!pageCache){pageCache=new Map();textCache.set(url,pageCache);}
+ if(pageCache.has(pageNumber))return pageCache.get(pageNumber);
+ const page=await documentPdf.getPage(pageNumber);
+ const content=await page.getTextContent();
+ const value=searchableText(content.items);
+ pageCache.set(pageNumber,value);return value;
+}
+function searchOptions(url){
+ return {url,cMapUrl:root+"cmaps/",cMapPacked:true,standardFontDataUrl:root+"standard_fonts/",wasmUrl:root+"wasm/"};
+}
+async function runSearch(preferredPage=0){
+ const query=normalized(searchQuery.value);
+ if(!pdf||!query){resetSearch();return;}
+ cancelSearch();const generation=searchGeneration;
+ searchResults=[];activeMatch=-1;searchWarning="";searchBusy=true;
+ completedQuery=searchQuery.value.trim();completedScope=searchScope.value;
+ markMatches();searchControls();showSearchStatus("Searching…");
+ let unreadable=0,withoutText=0,checked=0,failedDocuments=0;
+ const documents=completedScope==="manual"?searchDocuments:searchDocuments.filter(doc=>doc.url===ownUrl());
+ const hits=[];
+ for(let d=0;d<documents.length;d++){
+  if(generation!==searchGeneration)return;
+  const doc=documents[d];let otherTask=null,documentPdf=null;
+  try{
+   if(doc.url===ownUrl())documentPdf=pdf;
+   else{
+    showSearchStatus("Searching PDF "+(d+1)+" of "+documents.length+" · "+doc.title);
+    otherTask=pdfEngine.getDocument(searchOptions(doc.url));activeLoadingTask=otherTask;
+    documentPdf=await otherTask.promise;
+   }
+   for(let pageNumber=1;pageNumber<=documentPdf.numPages;pageNumber++){
+    if(generation!==searchGeneration)return;
+    try{
+     const value=await pageText(documentPdf,pageNumber,doc.url);
+     if(generation!==searchGeneration)return;
+     checked++;if(!value.trim())withoutText++;
+     if(value.includes(query))hits.push({...doc,page:pageNumber});
+    }catch(error){if(generation!==searchGeneration)return;unreadable++;}
+    if(pageNumber===1||pageNumber%8===0||pageNumber===documentPdf.numPages){
+     showSearchStatus("Searching "+(documents.length>1?"PDF "+(d+1)+"/"+documents.length+" · ":"")+"Page "+pageNumber+"/"+documentPdf.numPages+" · "+hits.length+" matching pages");
+     await new Promise(resolve=>setTimeout(resolve,0));
+    }
+   }
+  }catch(error){if(generation!==searchGeneration)return;failedDocuments++;}
+  finally{
+   if(otherTask&&activeLoadingTask===otherTask){activeLoadingTask=null;try{await otherTask.destroy();}catch{}}
+  }
+ }
+ if(generation!==searchGeneration)return;
+ searchBusy=false;searchResults=hits;
+ if(unreadable||failedDocuments||withoutText){
+  const warnings=[];
+  if(withoutText)warnings.push(withoutText+" pages have no searchable text");
+  if(unreadable||failedDocuments)warnings.push("Some pages or PDFs could not be searched");
+  searchWarning=warnings.join("; ");
+ }
+ if(!hits.length){
+  showSearchStatus((checked&&withoutText===checked?"No searchable text found. Scanned pages may need OCR.":"No matching pages found.")+(searchWarning?" "+searchWarning+".":""));
+  searchControls();return;
+ }
+ const preferred=preferredPage?hits.findIndex(hit=>hit.url===ownUrl()&&hit.page===preferredPage):-1;
+ displayMatch(preferred>=0?preferred:0);
+}
+searchForm.addEventListener("submit",event=>{event.preventDefault();searchQuery.blur();if(!searchBusy&&completedQuery===searchQuery.value.trim()&&completedScope===searchScope.value&&searchResults.length){displayMatch(activeMatch+1<searchResults.length?activeMatch+1:0);return;}runSearch();});
+searchQuery.addEventListener("input",()=>resetSearch());
+searchScope.addEventListener("change",()=>{resetSearch();if(searchQuery.value.trim())runSearch();});
+previousMatch.addEventListener("click",()=>displayMatch(activeMatch-1));
+nextMatch.addEventListener("click",()=>displayMatch(activeMatch+1));
+clearSearch.addEventListener("click",()=>{resetSearch(true);searchQuery.focus();});
+async function initializeSearch(){
+ const current={url:ownUrl(),link:location.href,title:decodeURIComponent(new URL(ownUrl()).pathname.split("/").pop())};
+ searchDocuments=[current];
+ searchQuery.disabled=false;searchSubmit.disabled=false;searchScope.disabled=false;
+ // Start single-file search immediately; related PDFs are enabled after discovery.
+ let related;
+ try{related=await window.sietePdfDocuments;}catch{}
+ if(Array.isArray(related)&&related.some(doc=>doc.url===ownUrl()))searchDocuments=related;
+ searchScope.options[1].disabled=searchDocuments.length<2;
+ if(searchParams.get("scope")==="manual"&&searchDocuments.length>1)searchScope.value="manual";
+ const initial=searchParams.get("search"),requestedPage=Number(searchParams.get("page"));
+ if(!initial||searchQuery.value||searchBusy)return;
+ searchQuery.value=initial;
+ // Restore cross-PDF search results only if the query and live group still match.
+ try{
+  const cached=JSON.parse(sessionStorage.getItem("siete-pdf-search-v1")||"null");
+  if(cached?.query===initial&&cached.scope===searchScope.value&&JSON.stringify(cached.documents)===JSON.stringify(searchDocuments.map(doc=>doc.url))&&Array.isArray(cached.results)){
+   const valid=cached.results.every(item=>searchDocuments.some(doc=>doc.url===item.url&&doc.link===item.link&&doc.title===item.title)&&Number.isInteger(item.page)&&item.page>0);
+   const index=cached.results.findIndex(item=>item.url===ownUrl()&&item.page===requestedPage&&item.page<=pdf.numPages);
+   if(valid&&index>=0){
+    completedQuery=initial;completedScope=searchScope.value;searchResults=cached.results;displayMatch(index);return;
+   }
+  }
+ }catch{}
+ if(Number.isInteger(requestedPage)&&requestedPage>0&&requestedPage<=pdf.numPages)jumpToPage(requestedPage);
+ runSearch(requestedPage);
+}
+
 async function load(){
  try{
   if(original.hidden)throw new Error("Invalid PDF link");
-  const pdfjs=await import(root+"build/pdf.min.mjs");
+  const pdfjs=await import(root+"build/pdf.min.mjs");pdfEngine=pdfjs;
   pdfjs.GlobalWorkerOptions.workerSrc=root+"build/pdf.worker.min.mjs";
   pdf=await pdfjs.getDocument({url:original.href,cMapUrl:root+"cmaps/",cMapPacked:true,standardFontDataUrl:root+"standard_fonts/",wasmUrl:root+"wasm/"}).promise;
-  status.textContent=pdf.numPages+" page"+(pdf.numPages===1?"":"s")+" · Pinch or use + to zoom the PDF. Swipe or drag to pan.";
+  status.hidden=true;
   lastWidth=fitWidth();
   // Use actual page dimensions (including landscape engineering drawings).
   for(let n=1;n<=pdf.numPages;n++){
@@ -391,7 +599,7 @@ async function load(){
    }
   },{root:scroller,rootMargin:"900px 0px"});
   records.forEach((record,i)=>{record.wrapper.dataset.index=String(i);observer.observe(record.wrapper);});
-  controls();
+  controls();initializeSearch();
  }catch(error){
   console.error("PDF load failed:",error);status.hidden=true;container.hidden=true;errorPanel.hidden=false;
   errorMessage.textContent="This manual could not be displayed in the viewer. Try Open Original PDF or check your connection.";
