@@ -37,10 +37,9 @@ body{background:#dfe5eb;color:#172033;font-family:"Segoe UI",Arial,sans-serif}
 
 
 .pdf-search{order:6;flex:1 0 100%;display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
-.pdf-search input,.pdf-search select{min-height:42px;border:0;border-radius:9px;background:#fff;color:#0f4f82;font:inherit;font-size:.86rem;padding:8px 10px;min-width:0}
+.pdf-search input{min-height:42px;border:0;border-radius:9px;background:#fff;color:#0f4f82;font:inherit;font-size:.86rem;padding:8px 10px;min-width:0}
 .pdf-search input{flex:1 1 160px;font-size:16px}
-.pdf-search select{max-width:100%}
-.pdf-search input:focus-visible,.pdf-search select:focus-visible{outline:3px solid #ffb31a;outline-offset:2px}
+.pdf-search input:focus-visible{outline:3px solid #ffb31a;outline-offset:2px}
 .pdf-search .search-arrows{display:flex;background:#fff;border-radius:9px;gap:0;align-items:stretch}
 .viewer-toolbar .search-arrows button{background:transparent;border-radius:0;min-width:42px;padding:7px}
 .search-arrows button:first-child{border-radius:9px 0 0 9px}
@@ -53,7 +52,7 @@ body{background:#dfe5eb;color:#172033;font-family:"Segoe UI",Arial,sans-serif}
 .pdf-page.search-current .pdf-search-highlight polygon:first-child{fill:#ffb300;fill-opacity:.55;stroke:#c87900;stroke-width:1.2}
 .viewer-toolbar .pdf-navigation button{white-space:nowrap;overflow-wrap:normal}
 
-@media(max-width:600px){.pdf-search{gap:4px}.pdf-search input{flex-basis:130px}.pdf-search select{flex:1 1 auto;font-size:.78rem;min-height:40px}.pdf-search-status{font-size:.72rem}.viewer-toolbar .search-arrows button{min-width:36px}}
+@media(max-width:600px){.pdf-search{gap:4px}.pdf-search input{flex-basis:130px}.pdf-search-status{font-size:.72rem}.viewer-toolbar .search-arrows button{min-width:36px}}
 
 </style>
 </head>
@@ -68,8 +67,7 @@ body{background:#dfe5eb;color:#172033;font-family:"Segoe UI",Arial,sans-serif}
 <button id="nextPdf" type="button" aria-label="No next PDF" disabled hidden><span class="pdf-nav-title">Next</span><span class="pdf-nav-arrow" aria-hidden="true">→</span></button>
 </div>
 <form class="pdf-search" id="pdfSearch" role="search" aria-label="Search manual text">
-<input id="searchQuery" type="search" placeholder="Search words or phrases…" aria-label="Search manual text" autocomplete="off" enterkeyhint="search" disabled>
-<select id="searchScope" aria-label="Search scope" disabled><option value="file">This PDF</option><option value="manual" disabled>Current Group</option></select>
+<input id="searchQuery" type="search" placeholder="Search manual…" aria-label="Search this PDF and related PDFs" autocomplete="off" enterkeyhint="search" disabled>
 <button id="searchSubmit" type="submit" disabled>Search</button>
 <div class="search-arrows" role="group" aria-label="Search results" hidden id="searchArrows">
 <button id="previousMatch" type="button" aria-label="Previous matching page" disabled>↑</button>
@@ -378,7 +376,7 @@ scroller.addEventListener("wheel",event=>{
  relayout(zoom*Math.exp(-delta*0.008),event.clientX,event.clientY);
 },{passive:false});
 
-const searchForm=document.getElementById("pdfSearch"),searchQuery=document.getElementById("searchQuery"),searchScope=document.getElementById("searchScope");
+const searchForm=document.getElementById("pdfSearch"),searchQuery=document.getElementById("searchQuery");
 const searchSubmit=document.getElementById("searchSubmit"),searchStatus=document.getElementById("searchStatus"),searchArrows=document.getElementById("searchArrows");
 const previousMatch=document.getElementById("previousMatch"),nextMatch=document.getElementById("nextMatch"),clearSearch=document.getElementById("clearSearch");
 const searchParams=new URLSearchParams(location.search);
@@ -598,10 +596,10 @@ async function runSearch(preferredPage=0){
  if(!pdf||!query){resetSearch();return;}
  cancelSearch();const generation=searchGeneration;
  searchResults=[];activeMatch=-1;searchWarning="";searchBusy=true;
- completedQuery=searchQuery.value.trim();completedScope=searchScope.value;
+ completedQuery=searchQuery.value.trim();completedScope=searchDocuments.length>1?"manual":"file";
  markMatches();searchControls();showSearchStatus("Searching…");
  let unreadable=0,withoutText=0,checked=0,failedDocuments=0;
- const documents=completedScope==="manual"?searchDocuments:searchDocuments.filter(doc=>doc.url===ownUrl());
+ const documents=searchDocuments;
  const hits=[];
  for(let d=0;d<documents.length;d++){
   if(generation!==searchGeneration)return;
@@ -646,34 +644,31 @@ async function runSearch(preferredPage=0){
  const preferred=preferredPage?hits.findIndex(hit=>hit.url===ownUrl()&&hit.page===preferredPage):-1;
  displayMatch(preferred>=0?preferred:0);
 }
-searchForm.addEventListener("submit",event=>{event.preventDefault();searchQuery.blur();if(!searchBusy&&completedQuery===searchQuery.value.trim()&&completedScope===searchScope.value&&searchResults.length){displayMatch(activeMatch+1<searchResults.length?activeMatch+1:0);return;}runSearch();});
+searchForm.addEventListener("submit",event=>{event.preventDefault();searchQuery.blur();if(!searchBusy&&completedQuery===searchQuery.value.trim()&&searchResults.length){displayMatch(activeMatch+1<searchResults.length?activeMatch+1:0);return;}runSearch();});
 searchQuery.addEventListener("input",()=>resetSearch());
-searchScope.addEventListener("change",()=>{resetSearch();if(searchQuery.value.trim())runSearch();});
 previousMatch.addEventListener("click",()=>displayMatch(activeMatch-1));
 nextMatch.addEventListener("click",()=>displayMatch(activeMatch+1));
 clearSearch.addEventListener("click",()=>{resetSearch(true);searchQuery.focus();});
 async function initializeSearch(){
  const current={url:ownUrl(),link:location.href,title:decodeURIComponent(new URL(ownUrl()).pathname.split("/").pop())};
  searchDocuments=[current];
- searchQuery.disabled=false;searchSubmit.disabled=false;searchScope.disabled=false;
- // Start single-file search immediately; related PDFs are enabled after discovery.
+ // Wait for group discovery before enabling search so no chapters are silently missed.
  let related;
  try{related=await window.sietePdfDocuments;}catch{}
  if(Array.isArray(related)&&related.some(doc=>doc.url===ownUrl()))searchDocuments=related;
- searchScope.options[1].disabled=searchDocuments.length<2;
- if(searchDocuments.length>1)searchScope.options[1].textContent="Current Group ("+searchDocuments.length+")";
- if(searchParams.get("scope")==="manual"&&searchDocuments.length>1)searchScope.value="manual";
+ searchQuery.disabled=false;searchSubmit.disabled=false;
+ const defaultScope=searchDocuments.length>1?"manual":"file";
  const initial=searchParams.get("search"),requestedPage=Number(searchParams.get("page"));
  if(!initial||searchQuery.value||searchBusy)return;
  searchQuery.value=initial;
  // Restore cross-PDF search results only if the query and live group still match.
  try{
   const cached=JSON.parse(sessionStorage.getItem("siete-pdf-search-v1")||"null");
-  if(cached?.query===initial&&cached.scope===searchScope.value&&JSON.stringify(cached.documents)===JSON.stringify(searchDocuments.map(doc=>doc.url))&&Array.isArray(cached.results)){
+  if(cached?.query===initial&&cached.scope===defaultScope&&JSON.stringify(cached.documents)===JSON.stringify(searchDocuments.map(doc=>doc.url))&&Array.isArray(cached.results)){
    const valid=cached.results.every(item=>searchDocuments.some(doc=>doc.url===item.url&&doc.link===item.link&&doc.title===item.title)&&Number.isInteger(item.page)&&item.page>0);
    const index=cached.results.findIndex(item=>item.url===ownUrl()&&item.page===requestedPage&&item.page<=pdf.numPages);
    if(valid&&index>=0){
-    completedQuery=initial;completedScope=searchScope.value;searchResults=cached.results;displayMatch(index);return;
+    completedQuery=initial;completedScope=defaultScope;searchResults=cached.results;displayMatch(index);return;
    }
   }
  }catch{}
