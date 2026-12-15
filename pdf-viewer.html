@@ -450,7 +450,7 @@ function showSearchStatus(message){
  searchStatus.textContent=message;searchStatus.hidden=!message;
 }
 function searchControls(){
- searchArrows.hidden=!searchResults.length;
+ searchArrows.hidden=globalLanding||!searchResults.length;
  previousMatch.disabled=searchBusy||activeMatch<=0;
  nextMatch.disabled=searchBusy||activeMatch<0||activeMatch>=searchResults.length-1;
  clearSearch.hidden=!searchQuery.value&&!searchBusy&&!searchResults.length;
@@ -563,19 +563,19 @@ function displayMatch(index,allowNavigation=true){
  markMatches();searchControls();
  if(match.url===ownUrl())jumpToMatch(match.page);
 }
-let searchWarning="";
+let searchWarning="",globalLanding=false;
 function cancelSearch(){
  searchGeneration++;jumpRequest++;highlightCache.clear();
  searchBusy=false;
  if(activeLoadingTask){const task=activeLoadingTask;activeLoadingTask=null;task.destroy().catch(()=>{});}
 }
 function resetSearch(clearValue=false){
- cancelSearch();searchResults=[];activeMatch=-1;completedQuery="";completedScope="";searchWarning="";
+ cancelSearch();globalLanding=false;searchResults=[];activeMatch=-1;completedQuery="";completedScope="";searchWarning="";
  if(clearValue)searchQuery.value="";
  markMatches();showSearchStatus("");searchControls();
  const url=new URL(location.href);
  if(url.searchParams.has("search")||url.searchParams.has("scope")||url.searchParams.has("page")){
-  for(const key of ["search","scope","page"])url.searchParams.delete(key);
+  for(const key of ["search","scope","page","from"])url.searchParams.delete(key);
   history.replaceState(null,"",url.href);
  }
 }
@@ -595,7 +595,7 @@ async function runSearch(preferredPage=0){
  const query=normalized(searchQuery.value);
  if(!pdf||!query){resetSearch();return;}
  cancelSearch();const generation=searchGeneration;
- searchResults=[];activeMatch=-1;searchWarning="";searchBusy=true;
+ globalLanding=false;searchResults=[];activeMatch=-1;searchWarning="";searchBusy=true;
  completedQuery=searchQuery.value.trim();completedScope=searchDocuments.length>1?"manual":"file";
  markMatches();searchControls();showSearchStatus("Searching…");
  let unreadable=0,withoutText=0,checked=0,failedDocuments=0;
@@ -644,7 +644,7 @@ async function runSearch(preferredPage=0){
  const preferred=preferredPage?hits.findIndex(hit=>hit.url===ownUrl()&&hit.page===preferredPage):-1;
  displayMatch(preferred>=0?preferred:0);
 }
-searchForm.addEventListener("submit",event=>{event.preventDefault();searchQuery.blur();if(!searchBusy&&completedQuery===searchQuery.value.trim()&&searchResults.length){displayMatch(activeMatch+1<searchResults.length?activeMatch+1:0);return;}runSearch();});
+searchForm.addEventListener("submit",event=>{event.preventDefault();searchQuery.blur();if(!globalLanding&&!searchBusy&&completedQuery===searchQuery.value.trim()&&searchResults.length){displayMatch(activeMatch+1<searchResults.length?activeMatch+1:0);return;}runSearch();});
 searchQuery.addEventListener("input",()=>resetSearch());
 previousMatch.addEventListener("click",()=>displayMatch(activeMatch-1));
 nextMatch.addEventListener("click",()=>displayMatch(activeMatch+1));
@@ -659,6 +659,24 @@ async function initializeSearch(){
  searchQuery.disabled=false;searchSubmit.disabled=false;
  const defaultScope=searchDocuments.length>1?"manual":"file";
  const initial=searchParams.get("search"),requestedPage=Number(searchParams.get("page"));
+ if(searchParams.get("from")==="global"&&Number.isInteger(requestedPage)&&requestedPage>0&&requestedPage<=pdf.numPages){
+  jumpToPage(requestedPage);
+  if(initial){
+   searchQuery.value=initial;globalLanding=true;completedQuery=initial;completedScope=defaultScope;
+   const generation=searchGeneration;
+   try{
+    const text=await pageText(pdf,requestedPage,ownUrl());
+    if(generation!==searchGeneration)return;
+    if(text.includes(normalized(initial))){
+     const doc=searchDocuments.find(d=>d.url===ownUrl())||current;
+     searchResults=[{...doc,page:requestedPage}];activeMatch=0;markMatches();jumpToMatch(requestedPage);
+     showSearchStatus("Page "+requestedPage+" · Homepage match");
+    }else showSearchStatus("Page "+requestedPage+" · Opened from homepage search");
+   }catch{if(generation!==searchGeneration)return;showSearchStatus("Page "+requestedPage+" · Opened from homepage search");}
+   searchControls();
+  }
+  return;
+ }
  if(!initial||searchQuery.value||searchBusy)return;
  searchQuery.value=initial;
  // Restore cross-PDF search results only if the query and live group still match.
