@@ -37,4 +37,5 @@ jobs:
           git add search-index
           if git diff --cached --quiet; then exit 0; fi
           git commit -m "Refresh maintenance search index"
+          git pull --rebase origin main
           git push origin HEAD:main
