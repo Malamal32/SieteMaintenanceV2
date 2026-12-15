@@ -204,6 +204,23 @@
                 margin-top: 8px;
             }
         }
+    
+        .global-search-filters{display:flex;flex-wrap:wrap;gap:5px;padding:8px;align-items:center}
+        .global-filter,.global-department,.global-show-more{font:inherit;font-size:.74rem;font-weight:700;color:#14588f;background:#eef6ff;border:1px solid #cbdcea;border-radius:8px;padding:8px;cursor:pointer}
+        .global-filter.active{background:#14588f;color:#fff;border-color:#14588f}
+        .global-department{margin-left:auto;max-width:100%}
+        .global-search-summary{font-size:.75rem;color:#66788a;padding:6px 12px}
+        .global-search-snippet{display:block;color:#465b6f;font-size:.75rem;line-height:1.45;margin-top:4px;overflow-wrap:anywhere}
+        .portal-search-mark{color:inherit;background:#ffe27a;border-radius:2px}
+        .global-show-more{display:block;margin:10px auto}
+        .portal-search-result{align-items:flex-start}
+        .portal-search-results{max-height:min(65vh,650px);overflow-y:auto}
+        @media(max-width:520px){
+            .portal-search-form{display:flex;overflow:hidden;background:#fff;border:1px solid rgba(20,106,165,.28);border-radius:10px;box-shadow:0 5px 14px rgba(18,62,105,.1)}
+            .portal-search-input{flex:1;min-width:0;width:auto;border:0;box-shadow:none;border-radius:0;padding:12px;font-size:16px}
+            .portal-search-button{width:auto;margin:0;border-radius:0;padding:10px 12px}
+            .global-department{margin-left:0}
+        }
     </style>
 </head>
 
@@ -258,7 +275,7 @@
                     id="portalSearchInput"
                     type="search"
                     name="q"
-                    placeholder="Search machines, manuals, SOPs, or keywords..."
+                    placeholder="Search manuals, parts, fault codes…"
                     aria-label="Search maintenance documentation"
                 >
 
@@ -1333,136 +1350,10 @@
         }
 ];
 
-        const searchForm = document.getElementById("portalSearchForm");
-        const searchInput = document.getElementById("portalSearchInput");
-        const searchResults = document.getElementById("portalSearchResults");
-
-        function normalizeSearchText(value) {
-            return value
-                .toLowerCase()
-                .replace(/[-_/]+/g, " ")
-                .replace(/[^a-z0-9áéíóúüñ* ]+/gi, " ")
-                .replace(/\s+/g, " ")
-                .trim();
-        }
-
-        function getManualMatches(query) {
-            const normalizedQuery = normalizeSearchText(query);
-
-            if (!normalizedQuery) {
-                return [];
-            }
-
-            const terms = normalizedQuery.split(" ").filter(Boolean);
-
-            return manualSearchIndex
-                .map(item => {
-                    const haystack = normalizeSearchText(
-                        `${item.title} ${item.machine} ${item.department} ${item.keywords}`
-                    );
-
-                    const matchedTerms = terms.filter(term => haystack.includes(term)).length;
-
-                    let score = matchedTerms * 10;
-
-                    if (normalizeSearchText(item.title).includes(normalizedQuery)) {
-                        score += 25;
-                    }
-
-                    if (normalizeSearchText(item.machine).includes(normalizedQuery)) {
-                        score += 15;
-                    }
-
-                    return {
-                        ...item,
-                        score,
-                        matchesAll: matchedTerms === terms.length
-                    };
-                })
-                .filter(item => item.matchesAll)
-                .sort((a, b) => b.score - a.score || a.title.localeCompare(b.title))
-                .slice(0, 10);
-        }
-
-        function renderManualResults(query) {
-            const matches = getManualMatches(query);
-
-            searchResults.innerHTML = "";
-
-            if (!query.trim()) {
-                searchResults.classList.remove("is-visible");
-                return;
-            }
-
-            searchResults.classList.add("is-visible");
-
-            if (matches.length === 0) {
-                searchResults.innerHTML =
-                    '<div class="portal-search-empty">No manual matched that search. Try a machine, model, part type, or topic.</div>';
-                return;
-            }
-
-            matches.forEach(item => {
-                const link = document.createElement("a");
-                link.className = "portal-search-result";
-                link.href = item.href;
-
-                const icon = document.createElement("span");
-                icon.className = "search-result-icon";
-                icon.setAttribute("aria-hidden", "true");
-                icon.textContent = "📘";
-
-                const copy = document.createElement("span");
-                copy.className = "search-result-copy";
-
-                const title = document.createElement("span");
-                title.className = "search-result-title";
-                title.textContent = item.title;
-
-                const meta = document.createElement("span");
-                meta.className = "search-result-meta";
-                meta.textContent = `${item.department} · ${item.machine}`;
-
-                copy.appendChild(title);
-                copy.appendChild(meta);
-
-                link.appendChild(icon);
-                link.appendChild(copy);
-
-                searchResults.appendChild(link);
-            });
-        }
-
-        searchInput.addEventListener("input", () => {
-            renderManualResults(searchInput.value);
-        });
-
-        searchForm.addEventListener("submit", event => {
-            event.preventDefault();
-
-            const matches = getManualMatches(searchInput.value);
-
-            if (matches.length > 0) {
-                window.location.href = matches[0].href;
-            } else {
-                renderManualResults(searchInput.value);
-                searchInput.focus();
-            }
-        });
-
-        document.addEventListener("click", event => {
-            if (!searchForm.contains(event.target) && !searchResults.contains(event.target)) {
-                searchResults.classList.remove("is-visible");
-            }
-        });
-
-        searchInput.addEventListener("focus", () => {
-            if (searchInput.value.trim()) {
-                renderManualResults(searchInput.value);
-            }
-        });
+        window.sieteLegacySearchIndex = manualSearchIndex;
     </script>
 
+    <script src="assets/js/global-search.js?v=1"></script>
     <script src="assets/js/pwa.js"></script>
 
 </body>
