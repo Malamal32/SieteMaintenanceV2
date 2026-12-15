@@ -36,8 +36,8 @@ body{background:#dfe5eb;color:#172033;font-family:"Segoe UI",Arial,sans-serif}
 @media(max-width:480px){.viewer-toolbar{padding-left:6px;padding-right:6px;gap:5px}.viewer-toolbar button,.viewer-toolbar a{font-size:.78rem;padding:7px 10px;min-height:40px}#originalLink{margin-left:0}.zoom-controls button{min-width:38px}.pdf-pages{gap:8px}}
 
 .pdf-navigation{order:5;flex:1 0 100%;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.8fr) minmax(0,1fr);align-items:stretch;gap:6px;min-width:0}
-.viewer-toolbar .pdf-navigation button{white-space:normal;min-width:0;gap:7px;line-height:1.25;text-align:center;overflow-wrap:anywhere}.pdf-navigation button span:not(.pdf-nav-arrow){min-width:0}.pdf-nav-arrow{flex:none;font-size:1rem}.pdf-navigation #previousPdf{justify-content:flex-start;text-align:left}.pdf-navigation #nextPdf{justify-content:flex-end;text-align:right}
-.pdf-position{align-self:center;color:#fff;font-size:.82rem;line-height:1.2;min-width:0;text-align:center;font-variant-numeric:tabular-nums}
+.viewer-toolbar .pdf-navigation button{white-space:normal;min-width:0;gap:7px;line-height:1.25;text-align:center;overflow-wrap:anywhere}.pdf-navigation button span:not(.pdf-nav-arrow){min-width:0}.pdf-nav-arrow{flex:none;font-size:1rem}.pdf-navigation #previousPdf{grid-column:1;grid-row:1;justify-content:flex-start;text-align:left}.pdf-navigation #nextPdf{grid-column:3;grid-row:1;justify-content:flex-end;text-align:right}
+.pdf-position{grid-column:2;grid-row:1;align-self:center;color:#fff;font-size:.82rem;line-height:1.2;min-width:0;text-align:center;font-variant-numeric:tabular-nums}
 .pdf-section-name{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:650}
 .pdf-section-count{display:block}
 @media(max-width:600px){.pdf-navigation{grid-template-columns:minmax(0,1fr) minmax(0,.7fr) minmax(0,1fr);gap:4px}.viewer-toolbar .pdf-navigation button{font-size:.75rem;padding:7px 6px;gap:4px}.pdf-position{font-size:.72rem}}
@@ -56,9 +56,9 @@ body{background:#dfe5eb;color:#172033;font-family:"Segoe UI",Arial,sans-serif}
 <a id="originalLink" target="_blank" rel="noopener noreferrer" hidden>Open Original PDF ↗</a>
 
 <div id="pdfNavigation" class="pdf-navigation" role="group" aria-label="Navigate PDFs in this manual" hidden>
-<button id="previousPdf" type="button" aria-label="No previous PDF" disabled><span class="pdf-nav-arrow" aria-hidden="true">←</span><span class="pdf-nav-title">No previous PDF</span></button>
+<button id="previousPdf" type="button" aria-label="No previous PDF" disabled hidden><span class="pdf-nav-arrow" aria-hidden="true">←</span><span class="pdf-nav-title">No previous PDF</span></button>
 <div class="pdf-position" aria-live="polite"><span class="pdf-section-name" id="pdfSectionName"></span><span class="pdf-section-count" id="pdfSectionCount"></span></div>
-<button id="nextPdf" type="button" aria-label="No next PDF" disabled><span class="pdf-nav-title">No next PDF</span><span class="pdf-nav-arrow" aria-hidden="true">→</span></button>
+<button id="nextPdf" type="button" aria-label="No next PDF" disabled hidden><span class="pdf-nav-title">No next PDF</span><span class="pdf-nav-arrow" aria-hidden="true">→</span></button>
 </div>
 </nav>
 <div class="pdf-viewport" id="pdfViewport" tabindex="0" role="region" aria-label="PDF drawing, scroll or drag to pan">
@@ -147,6 +147,7 @@ body{background:#dfe5eb;color:#172033;font-family:"Segoe UI",Arial,sans-serif}
    document.getElementById("pdfSectionCount").textContent=(index+1)+" of "+items.length+" PDFs";
    function bind(button,neighbor,direction){
     if(!neighbor)return;
+    button.hidden=false;
     button.disabled=false;
     button.querySelector(".pdf-nav-title").textContent=neighbor.title;
     button.title=direction+": "+neighbor.title;
