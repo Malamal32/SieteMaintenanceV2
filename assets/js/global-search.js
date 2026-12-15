@@ -106,6 +106,11 @@ function literalMatch(text,q){
   if(exact>=0)return {start:exact,end:exact+term.length,term:value.slice(exact,exact+term.length)};
   const pattern=norm(term).split(" ").map(t=>t.replace(/[.*+?^\${}()|[\]\\]/g,"\\$&")).join("[\\s_./-]*");
   try{const match=value.match(new RegExp(pattern,"i"));if(match)return {start:match.index,end:match.index+match[0].length,term:match[0]};}catch{}
+  // A mechanic may omit punctuation from a printed part number.
+  if(/\d/.test(term)&&compact(term).length>=3){
+   const chars=compact(term).split("").join("[\\s_./-]*");
+   try{const match=value.match(new RegExp(chars,"i"));if(match)return {start:match.index,end:match.index+match[0].length,term:match[0]};}catch{}
+  }
  }
  return null;
 }
