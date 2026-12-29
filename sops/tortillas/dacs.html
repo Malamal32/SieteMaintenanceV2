@@ -50,13 +50,14 @@
 <p class="section-label">Standard Operating Procedures</p>
 <h2>Available SOPs</h2>
 </div>
-<span class="count-badge">1 SOP</span>
+<span class="count-badge">3 SOPs</span>
 </div>
 
 <div class="card-list">
 
 <a
     id="pmDocument"
+    data-ready-description="Preventative maintenance document."
     class="content-card pending-card"
     href="/SieteMaintenanceV2/pdf-viewer.html?file=https%3A%2F%2Fmalamal32.github.io%2FSieteMaintenanceV2%2Fsops%2Ftortillas%2Fdacs%2Fdacs-preventative-maintenance.pdf&return=https%3A%2F%2Fmalamal32.github.io%2FSieteMaintenanceV2%2Fsops%2Ftortillas%2Fdacs.html"
     aria-disabled="true">
@@ -70,13 +71,31 @@
 <span id="pmOpenLabel" class="open-label">Pending Upload</span>
 </a>
 
+<a class="content-card pending-card" data-ready-description="English · Calibration SOP" href="/SieteMaintenanceV2/pdf-viewer.html?file=https%3A%2F%2Fmalamal32.github.io%2FSieteMaintenanceV2%2Fsops%2Ftortillas%2Fdacs%2Fdacs-calibration-en-public.pdf&amp;return=https%3A%2F%2Fmalamal32.github.io%2FSieteMaintenanceV2%2Fsops%2Ftortillas%2Fdacs.html" aria-disabled="true">
+<span class="card-icon" aria-hidden="true">📄</span>
+<span class="card-info">
+<h3>SOP 1 – DACs Check Weigher Calibration</h3>
+<p>English · Public-safe copy pending upload</p>
+</span>
+<span class="open-label">Pending Upload</span>
+</a>
+
+<a class="content-card pending-card" data-ready-description="Español · POE de calibración" href="/SieteMaintenanceV2/pdf-viewer.html?file=https%3A%2F%2Fmalamal32.github.io%2FSieteMaintenanceV2%2Fsops%2Ftortillas%2Fdacs%2Fdacs-calibration-es-public.pdf&amp;return=https%3A%2F%2Fmalamal32.github.io%2FSieteMaintenanceV2%2Fsops%2Ftortillas%2Fdacs.html" aria-disabled="true">
+<span class="card-icon" aria-hidden="true">📄</span>
+<span class="card-info">
+<h3>POE 1 – Calibración de la controladora de peso DACs</h3>
+<p>Español · Copia pública pendiente de carga</p>
+</span>
+<span class="open-label">Pending Upload</span>
+</a>
+
 </div>
 
 <div class="pending-note">
 <strong>PDF upload path:</strong><br>
 <code>sops/tortillas/dacs/dacs-preventative-maintenance.pdf</code>
 <br><br>
-Once a PDF with this exact filename is uploaded, this page will automatically enable the Preventative Maintenance button.
+Document buttons become available when the corresponding public-safe PDF is present. Never store passwords or other access credentials in public documents.
 </div>
 
 </section>
@@ -89,32 +108,21 @@ Once a PDF with this exact filename is uploaded, this page will automatically en
 </main>
 
 <script>
-const pmDocument = document.getElementById("pmDocument");
-const pmStatusText = document.getElementById("pmStatusText");
-const pmOpenLabel = document.getElementById("pmOpenLabel");
-
-async function checkPreventativeMaintenanceDocument() {
+document.querySelectorAll(".pending-card").forEach(async (card) => {
+    card.addEventListener("click", event => {
+        if (card.getAttribute("aria-disabled") === "true") event.preventDefault();
+    });
     try {
-        const response = await fetch(pmDocument.getAttribute("href"), {
-            method: "HEAD",
-            cache: "no-store"
-        });
-
+        const pdfUrl = new URL(card.href).searchParams.get("file");
+        const response = await fetch(pdfUrl, { method: "HEAD", cache: "no-store" });
         if (response.ok) {
-            pmDocument.classList.remove("pending-card");
-            pmDocument.removeAttribute("aria-disabled");
-            pmStatusText.textContent = "Preventative maintenance document.";
-            pmOpenLabel.textContent = "Open PDF →";
-            return;
+            card.classList.remove("pending-card");
+            card.removeAttribute("aria-disabled");
+            card.querySelector(".card-info p").textContent = card.dataset.readyDescription;
+            card.querySelector(".open-label").textContent = "Open PDF →";
         }
     } catch (error) {}
-
-    pmDocument.addEventListener("click", function(event) {
-        event.preventDefault();
-    });
-}
-
-checkPreventativeMaintenanceDocument();
+});
 </script>
 
 </body>
