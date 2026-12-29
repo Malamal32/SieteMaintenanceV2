@@ -50,7 +50,7 @@
 <p class="section-label">Standard Operating Procedures</p>
 <h2>Available SOPs</h2>
 </div>
-<span class="count-badge">1 SOP</span>
+<span class="count-badge">3 SOPs</span>
 </div>
 
 <div class="card-list">
@@ -68,6 +68,24 @@
 </span>
 
 <span id="pmOpenLabel" class="open-label">Pending Upload</span>
+</a>
+
+<a class="content-card" href="/SieteMaintenanceV2/pdf-viewer.html?file=https%3A%2F%2Fmalamal32.github.io%2FSieteMaintenanceV2%2Fsops%2Ftortillas%2Fcounter-stacker%2Fexternal-speed-control-vfd-en.pdf&amp;return=https%3A%2F%2Fmalamal32.github.io%2FSieteMaintenanceV2%2Fsops%2Ftortillas%2Fcounter-stacker.html">
+<span class="card-icon" aria-hidden="true">📄</span>
+<span class="card-info">
+<h3>SOP 3 – External Speed Control Knob: VFD Configuration</h3>
+<p>English · Draft - pending approval</p>
+</span>
+<span class="open-label">Open PDF →</span>
+</a>
+
+<a class="content-card" href="/SieteMaintenanceV2/pdf-viewer.html?file=https%3A%2F%2Fmalamal32.github.io%2FSieteMaintenanceV2%2Fsops%2Ftortillas%2Fcounter-stacker%2Fexternal-speed-control-vfd-es.pdf&amp;return=https%3A%2F%2Fmalamal32.github.io%2FSieteMaintenanceV2%2Fsops%2Ftortillas%2Fcounter-stacker.html">
+<span class="card-icon" aria-hidden="true">📄</span>
+<span class="card-info">
+<h3>POE 3 – Perilla externa de control de velocidad: Configuración del VFD</h3>
+<p>Español · Borrador - pendiente de aprobación</p>
+</span>
+<span class="open-label">Open PDF →</span>
 </a>
 
 </div>
@@ -95,7 +113,7 @@ const pmOpenLabel = document.getElementById("pmOpenLabel");
 
 async function checkPreventativeMaintenanceDocument() {
     try {
-        const response = await fetch(pmDocument.getAttribute("href"), {
+        const response = await fetch(new URL(pmDocument.href).searchParams.get("file"), {
             method: "HEAD",
             cache: "no-store"
         });
