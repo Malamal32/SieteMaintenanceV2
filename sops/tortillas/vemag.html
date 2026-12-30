@@ -50,7 +50,7 @@
 <p class="section-label">Standard Operating Procedures</p>
 <h2>Available SOPs</h2>
 </div>
-<span class="count-badge">3 SOPs</span>
+<span class="count-badge">4 SOPs</span>
 </div>
 
 <div class="card-list">
@@ -78,11 +78,26 @@
 <span class="card-icon" aria-hidden="true">⚙️</span>
 
 <span class="card-info">
-<h3>Vemag Function Settings</h3>
+<h3>Vemag Function Settings (English)</h3>
 <p id="functionSettingsStatusText">Document ready for upload.</p>
 </span>
 
 <span id="functionSettingsOpenLabel" class="open-label">Pending Upload</span>
+</a>
+
+<a
+    id="functionSettingsSpanishDocument"
+    class="content-card pending-card"
+    href="/SieteMaintenanceV2/pdf-viewer.html?file=https%3A%2F%2Fmalamal32.github.io%2FSieteMaintenanceV2%2Fsops%2Ftortillas%2Fvemag%2Fvemag-function-settings%2Fvemag-function-settings-es-public.pdf&amp;return=https%3A%2F%2Fmalamal32.github.io%2FSieteMaintenanceV2%2Fsops%2Ftortillas%2Fvemag.html"
+    aria-disabled="true">
+<span class="card-icon" aria-hidden="true">⚙️</span>
+
+<span class="card-info">
+<h3>Configuración de funciones de Vemag (Español)</h3>
+<p>Public-safe Spanish copy pending upload.</p>
+</span>
+
+<span class="open-label">Pending Upload</span>
 </a>
 
 <a class="content-card" href="vemag/manufacturer-manuals.html">
@@ -107,7 +122,10 @@ Once a PDF with this exact filename is uploaded, this page will automatically en
 <strong>Vemag Function Settings PDF upload path:</strong><br>
 <code>sops/tortillas/vemag/vemag-function-settings/vemag-function-settings.pdf</code>
 <br><br>
-Once a PDF with this exact filename is uploaded, this page will automatically enable the Vemag Function Settings button.
+Once a PDF with this exact filename is uploaded, this page will automatically enable the Vemag Function Settings button.<br><br>
+<strong>Spanish function settings PDF:</strong><br>
+<code>sops/tortillas/vemag/vemag-function-settings/vemag-function-settings-es-public.pdf</code><br>
+Use only versions without access credentials for public documents.
 </div>
 
 </section>
@@ -120,62 +138,26 @@ Once a PDF with this exact filename is uploaded, this page will automatically en
 </main>
 
 <script>
-const pmDocument = document.getElementById("pmDocument");
-const pmStatusText = document.getElementById("pmStatusText");
-const pmOpenLabel = document.getElementById("pmOpenLabel");
-
-const functionSettingsDocument = document.getElementById("functionSettingsDocument");
-const functionSettingsStatusText = document.getElementById("functionSettingsStatusText");
-const functionSettingsOpenLabel = document.getElementById("functionSettingsOpenLabel");
-
-async function checkPreventativeMaintenanceDocument() {
-    const pdfUrl = "https://malamal32.github.io/SieteMaintenanceV2/sops/tortillas/vemag/vemag-preventative-maintenance.pdf";
-
+const readyDescriptions = {
+    pmDocument: "Preventative maintenance document.",
+    functionSettingsDocument: "VEMAG HP20E function settings procedure (English).",
+    functionSettingsSpanishDocument: "Procedimiento de configuración de funciones de la VEMAG HP20E (Español)."
+};
+document.querySelectorAll(".pending-card").forEach(async card => {
+    card.addEventListener("click", event => {
+        if (card.getAttribute("aria-disabled") === "true") event.preventDefault();
+    });
     try {
-        const response = await fetch(pdfUrl, {
-            method: "HEAD",
-            cache: "no-store"
-        });
-
+        const pdfUrl = new URL(card.href).searchParams.get("file");
+        const response = await fetch(pdfUrl, { method: "HEAD", cache: "no-store" });
         if (response.ok) {
-            pmDocument.classList.remove("pending-card");
-            pmDocument.removeAttribute("aria-disabled");
-            pmStatusText.textContent = "Preventative maintenance document.";
-            pmOpenLabel.textContent = "Open PDF →";
-            return;
+            card.classList.remove("pending-card");
+            card.removeAttribute("aria-disabled");
+            card.querySelector(".card-info p").textContent = readyDescriptions[card.id];
+            card.querySelector(".open-label").textContent = "Open PDF →";
         }
     } catch (error) {}
-
-    pmDocument.addEventListener("click", function(event) {
-        event.preventDefault();
-    });
-}
-
-async function checkFunctionSettingsDocument() {
-    const pdfUrl = "https://malamal32.github.io/SieteMaintenanceV2/sops/tortillas/vemag/vemag-function-settings/vemag-function-settings.pdf";
-
-    try {
-        const response = await fetch(pdfUrl, {
-            method: "HEAD",
-            cache: "no-store"
-        });
-
-        if (response.ok) {
-            functionSettingsDocument.classList.remove("pending-card");
-            functionSettingsDocument.removeAttribute("aria-disabled");
-            functionSettingsStatusText.textContent = "VEMAG HP20E function access and user-level settings procedure.";
-            functionSettingsOpenLabel.textContent = "Open PDF →";
-            return;
-        }
-    } catch (error) {}
-
-    functionSettingsDocument.addEventListener("click", function(event) {
-        event.preventDefault();
-    });
-}
-
-checkPreventativeMaintenanceDocument();
-checkFunctionSettingsDocument();
+});
 </script>
 
 </body>
